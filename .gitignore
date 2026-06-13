@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+
+# Secrets — never commit these
+.env
+.env.*
+
+# Editor
+.vscode/
+
+# Build artefacts
+*.egg-info/
+dist/
+build/
+
+# Caches
+.pytest_cache/
+.ruff_cache/
+
+# Project outputs
+reports/
