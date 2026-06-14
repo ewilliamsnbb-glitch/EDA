@@ -1,38 +1,23 @@
-import os
-from dotenv import load_dotenv
-from groq import Groq
+import pandas as pd
+
+from eda import profile_schema
 
 
 def main() -> None:
-    # Read .env file into environment variables
-    load_dotenv()
-
-    # Fail fast if the key isn't set
-    api_key = os.environ.get("GROQ_API_KEY")
-    if not api_key:
-        raise RuntimeError(
-            "GROQ_API_KEY is not set. Check that .env exists and contains the key."
-        )
-
-    # Initialise the Groq client
-    client = Groq(api_key=api_key)
-
-    # Send a chat completion request
-    completion = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        messages=[
-            {
-                "role": "user",
-                "content": (
-                    "In two sentences: when given a new dataset for exploratory "
-                    "data analysis, what are the first two things you should check?"
-                ),
-            }
-        ],
+    # A small example dataset to test the schema profiler on
+    df = pd.DataFrame(
+        {
+            "customer_id": [1, 2, 3, 4, 5],
+            "name": ["Alice", "Bob", "Charlie", None, "Eve"],
+            "age": [30, 45, None, 28, 52],
+            "city": ["Madrid", "Madrid", "Barcelona", "Madrid", "Valencia"],
+        }
     )
 
-    # The response object follows OpenAI's structure: choices[0].message.content
-    print(completion.choices[0].message.content)
+    profile = profile_schema(df)
+
+    # Pydantic gives us free JSON serialisation with model_dump_json
+    print(profile.model_dump_json(indent=2))
 
 
 if __name__ == "__main__":
