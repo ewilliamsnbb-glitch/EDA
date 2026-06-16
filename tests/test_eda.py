@@ -1,7 +1,9 @@
+import math
+
 import pandas as pd
 from pytest import approx
 
-from eda import numeric_summary, profile_schema
+from eda import categorical_summary, numeric_summary, profile_schema
 
 
 def test_profile_schema_basic_shape() -> None:
@@ -108,3 +110,55 @@ def test_numeric_summary_excludes_nulls_from_stats() -> None:
     assert col.mean == approx(7 / 3)  # (1 + 2 + 4) / 3
     assert col.min == 1.0
     assert col.max == 4.0 
+
+
+def test_categorical_summary_basic() -> None:
+    """Basic counts, mode, and top-values for a known column."""
+    df = pd.DataFrame({"colour": ["red", "red", "red", "blue", "green"]})
+
+    summary = categorical_summary(df)
+
+    assert len(summary.columns) == 1
+    col = summary.columns[0]
+    assert col.name == "colour"
+    assert col.count == 5
+    assert col.n_unique == 3
+    assert col.mode == "red"
+    assert col.mode_count == 3
+    assert col.mode_pct == 60.0
+    # top_values must be sorted by count descending
+    assert col.top_values[0].value == "red"
+    assert col.top_values[0].count == 3
+
+
+def test_categorical_summary_skips_numeric() -> None:
+    """Numeric columns are excluded from categorical_summary."""
+    df = pd.DataFrame(
+        {
+            "category": ["a", "b", "a"],
+            "number": [1, 2, 3],
+        }
+    )
+
+    summary = categorical_summary(df)
+
+    assert len(summary.columns) == 1
+    assert summary.columns[0].name == "category"
+
+
+def test_categorical_summary_entropy_bounds() -> None:
+    """Entropy is 0 when all values are the same, log2(n) when all distinct."""
+    df = pd.DataFrame(
+        {
+            "all_same": ["a", "a", "a", "a"],
+            "all_distinct": ["a", "b", "c", "d"],
+        }
+    )
+
+    summary = categorical_summary(df)
+
+    same = next(c for c in summary.columns if c.name == "all_same")
+    assert same.entropy == 0.0  # zero diversity
+
+    distinct = next(c for c in summary.columns if c.name == "all_distinct")
+    assert distinct.entropy == approx(math.log2(4))  # max diversity for 4 values

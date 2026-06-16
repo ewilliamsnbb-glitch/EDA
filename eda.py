@@ -1,7 +1,15 @@
 import pandas as pd
+import math
 
-from models import ColumnProfile, NumericColumnSummary, NumericSummary, SchemaProfile
-
+from models import (
+    CategoricalColumnSummary,
+    CategoricalSummary,
+    ColumnProfile,
+    NumericColumnSummary,
+    NumericSummary,
+    SchemaProfile,
+    ValueCount,
+)
 
 def profile_schema(df: pd.DataFrame) -> SchemaProfile:
     """
@@ -71,3 +79,59 @@ def numeric_summary(df: pd.DataFrame) -> NumericSummary:
         )
 
     return NumericSummary(columns=columns)
+
+
+def categorical_summary(df: pd.DataFrame, top_n: int = 5) -> CategoricalSummary:
+    """
+    Compute summary statistics for each non-numeric column in the DataFrame.
+
+    For each column: count of non-null values, number of unique values,
+    mode (most common value) and its share, top N most common values
+    with their counts and percentages, and Shannon entropy in bits.
+    Numeric columns are silently skipped.
+    """
+    cat_df = df.select_dtypes(exclude="number")
+
+    columns: list[CategoricalColumnSummary] = []
+    for col_name in cat_df.columns:
+        non_null = cat_df[col_name].dropna()
+        total = int(len(non_null))
+
+        if total == 0:
+            continue  # nothing to summarise
+
+        counts = non_null.value_counts()  # Series of value -> frequency, sorted descending
+
+        # Top N most common values, with counts and percentages
+        top_values = [
+            ValueCount(
+                value=str(value),
+                count=int(count),
+                pct=round(100 * count / total, 2),
+            )
+            for value, count in counts.head(top_n).items()
+        ]
+
+        # Mode = the first entry in counts (highest frequency)
+        mode_value = str(counts.index[0])
+        mode_count = int(counts.iloc[0])
+        mode_pct = round(100 * mode_count / total, 2)
+
+        # Shannon entropy in bits: -sum(p_i * log2(p_i))
+        probabilities = [count / total for count in counts]
+        entropy = -sum(p * math.log2(p) for p in probabilities if p > 0)
+
+        columns.append(
+            CategoricalColumnSummary(
+                name=str(col_name),
+                count=total,
+                n_unique=int(non_null.nunique()),
+                mode=mode_value,
+                mode_count=mode_count,
+                mode_pct=mode_pct,
+                top_values=top_values,
+                entropy=entropy,
+            )
+        )
+
+    return CategoricalSummary(columns=columns)

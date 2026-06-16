@@ -1,26 +1,36 @@
 import pandas as pd
 
-from eda import numeric_summary, profile_schema
+from eda import categorical_summary, numeric_summary, profile_schema
 
 
 def main() -> None:
     df = pd.DataFrame(
         {
-            "customer_id": [1, 2, 3, 4, 5],
-            "name": ["Alice", "Bob", "Charlie", None, "Eve"],
-            "age": [30, 45, None, 28, 52],
-            "city": ["Madrid", "Madrid", "Barcelona", "Madrid", "Valencia"],
-            "annual_spend_eur": [1200.50, 2300.00, 850.75, 1100.00, 3450.20],
+            "customer_id": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            "name": [
+                "Alice", "Bob", "Charlie", None, "Eve",
+                "Frank", "Grace", "Henry", "Ivy", "Jack",
+            ],
+            "age": [30, 45, None, 28, 52, 39, None, 41, 33, 47],
+            "city": [
+                "Madrid", "Madrid", "Barcelona", "Madrid", "Valencia",
+                "Barcelona", "Madrid", "Valencia", "Madrid", "Barcelona",
+            ],
+            "annual_spend_eur": [
+                1200.50, 2300.00, 850.75, 1100.00, 3450.20,
+                1800.00, 950.00, 2200.00, 1500.00, 2700.00,
+            ],
         }
     )
 
     print("=== Schema profile ===")
-    profile = profile_schema(df)
-    print(profile.model_dump_json(indent=2))
+    print(profile_schema(df).model_dump_json(indent=2))
 
     print("\n=== Numeric summary ===")
-    numerics = numeric_summary(df)
-    print(numerics.model_dump_json(indent=2))
+    print(numeric_summary(df).model_dump_json(indent=2))
+
+    print("\n=== Categorical summary ===")
+    print(categorical_summary(df).model_dump_json(indent=2))
 
 
 if __name__ == "__main__":

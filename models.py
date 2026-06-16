@@ -38,4 +38,31 @@ class NumericColumnSummary(BaseModel):
 class NumericSummary(BaseModel):
     """Summary statistics for all numeric columns of a DataFrame."""
 
-    columns: list[NumericColumnSummary]    
+    columns: list[NumericColumnSummary]
+
+
+class ValueCount(BaseModel):
+    """A single value and how often it appears."""
+
+    value: str
+    count: int
+    pct: float
+
+
+class CategoricalColumnSummary(BaseModel):
+    """Summary statistics for a single non-numeric column."""
+
+    name: str
+    count: int
+    n_unique: int
+    mode: str
+    mode_count: int
+    mode_pct: float
+    top_values: list[ValueCount]
+    entropy: float
+
+
+class CategoricalSummary(BaseModel):
+    """Summary statistics for all non-numeric columns of a DataFrame."""
+
+    columns: list[CategoricalColumnSummary]    
