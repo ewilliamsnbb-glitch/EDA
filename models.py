@@ -18,3 +18,24 @@ class SchemaProfile(BaseModel):
     n_rows: int
     n_columns: int
     columns: list[ColumnProfile]
+
+
+class NumericColumnSummary(BaseModel):
+    """Summary statistics for a single numeric column."""
+
+    name: str
+    count: int
+    mean: float
+    median: float
+    std: float
+    min: float
+    q1: float
+    q3: float
+    max: float
+    skew: float
+
+
+class NumericSummary(BaseModel):
+    """Summary statistics for all numeric columns of a DataFrame."""
+
+    columns: list[NumericColumnSummary]    

@@ -1,6 +1,7 @@
 import pandas as pd
+from pytest import approx
 
-from eda import profile_schema
+from eda import numeric_summary, profile_schema
 
 
 def test_profile_schema_basic_shape() -> None:
@@ -60,3 +61,50 @@ def test_profile_schema_unique_counts() -> None:
 
     with_nulls = next(c for c in profile.columns if c.name == "with_nulls")
     assert with_nulls.n_unique == 3  # nulls don't count toward unique
+
+
+def test_numeric_summary_basic_stats() -> None:
+    """numeric_summary computes correct statistics for a known column."""
+    df = pd.DataFrame({"x": [1, 2, 3, 4, 5]})
+
+    summary = numeric_summary(df)
+
+    assert len(summary.columns) == 1
+    col = summary.columns[0]
+    assert col.name == "x"
+    assert col.count == 5
+    assert col.mean == 3.0
+    assert col.median == 3.0
+    assert col.min == 1.0
+    assert col.max == 5.0
+    assert col.q1 == 2.0
+    assert col.q3 == 4.0
+
+
+def test_numeric_summary_skips_non_numeric() -> None:
+    """numeric_summary filters out string/categorical columns."""
+    df = pd.DataFrame(
+        {
+            "numeric": [1, 2, 3],
+            "string": ["a", "b", "c"],
+            "another_string": ["x", "y", "z"],
+        }
+    )
+
+    summary = numeric_summary(df)
+
+    assert len(summary.columns) == 1
+    assert summary.columns[0].name == "numeric"
+
+
+def test_numeric_summary_excludes_nulls_from_stats() -> None:
+    """numeric_summary computes statistics on non-null values only."""
+    df = pd.DataFrame({"with_nulls": [1.0, 2.0, None, 4.0, None]})
+
+    summary = numeric_summary(df)
+
+    col = summary.columns[0]
+    assert col.count == 3  # only the three non-null values
+    assert col.mean == approx(7 / 3)  # (1 + 2 + 4) / 3
+    assert col.min == 1.0
+    assert col.max == 4.0 

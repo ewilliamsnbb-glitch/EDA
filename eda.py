@@ -1,6 +1,6 @@
 import pandas as pd
 
-from models import ColumnProfile, SchemaProfile
+from models import ColumnProfile, NumericColumnSummary, NumericSummary, SchemaProfile
 
 
 def profile_schema(df: pd.DataFrame) -> SchemaProfile:
@@ -36,3 +36,38 @@ def profile_schema(df: pd.DataFrame) -> SchemaProfile:
         n_columns=len(df.columns),
         columns=columns,
     )
+
+def numeric_summary(df: pd.DataFrame) -> NumericSummary:
+    """
+    Compute summary statistics for each numeric column in the DataFrame.
+
+    For each numeric column: count of non-null values, mean, median,
+    standard deviation, min, max, 25th and 75th percentiles, and skew.
+    Non-numeric columns are silently skipped. Columns with zero
+    non-null values are also skipped (no meaningful statistics).
+    """
+    numeric_df = df.select_dtypes(include="number")
+
+    columns: list[NumericColumnSummary] = []
+    for col_name in numeric_df.columns:
+        non_null = numeric_df[col_name].dropna()
+
+        if len(non_null) == 0:
+            continue  # nothing to summarise
+
+        columns.append(
+            NumericColumnSummary(
+                name=str(col_name),
+                count=int(len(non_null)),
+                mean=float(non_null.mean()),
+                median=float(non_null.median()),
+                std=float(non_null.std()) if len(non_null) >= 2 else float("nan"),
+                min=float(non_null.min()),
+                q1=float(non_null.quantile(0.25)),
+                q3=float(non_null.quantile(0.75)),
+                max=float(non_null.max()),
+                skew=float(non_null.skew()) if len(non_null) >= 3 else float("nan"),
+            )
+        )
+
+    return NumericSummary(columns=columns)
