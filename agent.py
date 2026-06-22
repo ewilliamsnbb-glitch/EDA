@@ -27,15 +27,18 @@ def build_context(analysis: DatasetAnalysis) -> str:
 
     # Schema overview
     lines.append("=== Columns ===")
-    for col in analysis.schema_profile.columns:
+    schema_cols = analysis.schema_profile.columns[:30]  # limit to first 30 columns to keep context compact
+    for col in schema_cols:
         null_note = f", {col.null_pct}% null" if col.null_count > 0 else ""
         lines.append(f"  {col.name}: {col.dtype} ({col.n_unique} unique{null_note})")
+    if len(analysis.schema_profile.columns) > 30:
+        lines.append(f"  ... and {len(analysis.schema_profile.columns) - 30} more columns")
     lines.append("")
 
     # Numeric distributions — only signal-bearing facts
     if analysis.numeric_summary.columns:
         lines.append("=== Numeric summaries ===")
-        for col in analysis.numeric_summary.columns:
+        for col in analysis.numeric_summary.columns[:15]:  # limit to first 15 numeric columns to keep context compact
             skew_note = ""
             if abs(col.skew) > 1.0:
                 direction = "right" if col.skew > 0 else "left"
@@ -54,7 +57,7 @@ def build_context(analysis: DatasetAnalysis) -> str:
     # Categorical columns — flag high-entropy (likely identifiers)
     if analysis.categorical_summary.columns:
         lines.append("=== Categorical summaries ===")
-        for col in analysis.categorical_summary.columns:
+        for col in analysis.categorical_summary.columns[:10]:  # limit to first 10 categorical columns to keep context compact
             import math
             max_entropy = math.log2(col.n_unique) if col.n_unique > 1 else 0
             entropy_note = ""
@@ -72,17 +75,20 @@ def build_context(analysis: DatasetAnalysis) -> str:
     if outlier_cols:
         lines.append("=== Outliers ===")
         for col in outlier_cols:
-            for o in col.outliers:
+            shown = col.outliers[:3]
+            for o in shown:
                 lines.append(
                     f"  {col.name}: row {o.row_index} = {o.value} "
                     f"({o.side} outlier, bounds [{col.lower_bound:.1f}, {col.upper_bound:.1f}])"
                 )
+            if col.outlier_count > 3:
+                lines.append(f"  ... and {col.outlier_count - 3} more outliers in {col.name}")
         lines.append("")
 
     # Correlations — only strong ones (|pearson| > 0.4)
     strong_pairs = [
         p for p in analysis.correlation_report.pairs if p.abs_pearson > 0.4
-    ]
+    ][:8]  # limit to top 8 strong pairs to keep context compact
     if strong_pairs:
         lines.append("=== Strong correlations ===")
         for pair in strong_pairs:
@@ -118,8 +124,12 @@ def build_context(analysis: DatasetAnalysis) -> str:
                 )
         lines.append("")
 
-    return "\n".join(lines)
+    result = "\n".join(lines)
+    max_chars = 8000
+    if len(result) > max_chars:
+        result = result[:max_chars] + "\n\n[Context truncated due to dataset size]"
 
+    return result  # <-- the existing return, now returning result instead of "\n".join(lines)
 
 # ---------------------------------------------------------------------------
 # System prompt
@@ -203,5 +213,6 @@ def run_agent(analysis: DatasetAnalysis) -> list[Insight]:
         insights = [Insight(**item) for item in parsed]
     except Exception as e:
         raise ValueError(f"LLM JSON did not match Insight schema: {e}") from e
+
 
     return insights
