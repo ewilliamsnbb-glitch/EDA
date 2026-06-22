@@ -49,3 +49,5 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+df.to_csv("test_customers.csv", index=False)

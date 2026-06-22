@@ -1,0 +1,12 @@
+customer_id,name,age,city,annual_spend_eur,years_as_customer
+1,Alice,30.0,Madrid,1200.5,1
+2,Bob,45.0,Madrid,2300.0,8
+3,Charlie,,Barcelona,,2
+4,,28.0,Madrid,1100.0,3
+5,Eve,52.0,Valencia,3450.2,12
+6,Frank,39.0,Barcelona,1800.0,5
+7,Grace,,Madrid,,1
+8,Henry,41.0,Valencia,2200.0,9
+9,Ivy,33.0,Madrid,1500.0,4
+10,Jack,47.0,Barcelona,2700.0,7
+11,Kelly,38.0,Madrid,18500.0,15
