@@ -107,3 +107,29 @@ class CorrelationReport(BaseModel):
     """Pairwise correlations between all numeric columns."""
 
     pairs: list[ColumnCorrelation]
+
+
+class ColumnMissingness(BaseModel):
+    """Null statistics for a single column."""
+
+    name: str
+    null_count: int
+    null_pct: float
+
+
+class ColumnPairMissingness(BaseModel):
+    """Co-occurrence of nulls between two columns."""
+
+    col_a: str
+    col_b: str
+    both_null_count: int
+    both_null_pct: float
+    null_correlation: float  # Pearson correlation of null-indicator vectors
+
+
+class MissingnessReport(BaseModel):
+    """Full missingness analysis for a DataFrame."""
+
+    total_rows: int
+    columns_with_nulls: list[ColumnMissingness]
+    pair_correlations: list[ColumnPairMissingness]

@@ -3,7 +3,14 @@ import math
 import pandas as pd
 from pytest import approx
 
-from eda import categorical_summary, correlation_report, detect_outliers, numeric_summary, profile_schema
+from eda import (
+    categorical_summary,
+    correlation_report,
+    detect_outliers,
+    missingness_report,
+    numeric_summary,
+    profile_schema,
+)
 
 
 def test_profile_schema_basic_shape() -> None:
@@ -267,3 +274,55 @@ def test_correlation_report_skips_non_numeric() -> None:
         column_names_in_report.add(pair.col_b)
 
     assert "label" not in column_names_in_report
+
+
+def test_missingness_report_identifies_null_columns() -> None:
+    """Only columns with nulls appear in columns_with_nulls."""
+    df = pd.DataFrame(
+        {
+            "complete": [1, 2, 3, 4, 5],
+            "has_nulls": [1, None, 3, None, 5],
+            "also_complete": ["a", "b", "c", "d", "e"],
+        }
+    )
+
+    report = missingness_report(df)
+
+    names = [c.name for c in report.columns_with_nulls]
+    assert "has_nulls" in names
+    assert "complete" not in names
+    assert "also_complete" not in names
+    assert report.columns_with_nulls[0].null_count == 2
+    assert report.columns_with_nulls[0].null_pct == 40.0
+
+
+def test_missingness_report_perfect_null_correlation() -> None:
+    """Columns that are always null together have null_correlation of 1.0."""
+    df = pd.DataFrame(
+        {
+            "a": [1.0, None, 3.0, None, 5.0],
+            "b": [10.0, None, 30.0, None, 50.0],  # null in exactly same rows as a
+        }
+    )
+
+    report = missingness_report(df)
+
+    assert len(report.pair_correlations) == 1
+    pair = report.pair_correlations[0]
+    assert pair.both_null_count == 2
+    assert pair.null_correlation == approx(1.0)
+
+
+def test_missingness_report_no_nulls_returns_empty() -> None:
+    """A DataFrame with no nulls returns empty lists."""
+    df = pd.DataFrame(
+        {
+            "x": [1, 2, 3, 4, 5],
+            "y": [10, 20, 30, 40, 50],
+        }
+    )
+
+    report = missingness_report(df)
+
+    assert report.columns_with_nulls == []
+    assert report.pair_correlations == []

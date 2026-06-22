@@ -7,8 +7,11 @@ from models import (
     CategoricalColumnSummary,
     CategoricalSummary,
     ColumnCorrelation,
+    ColumnMissingness,
+    ColumnPairMissingness,
     ColumnProfile,
     CorrelationReport,
+    MissingnessReport,
     NumericColumnSummary,
     NumericSummary,
     Outlier,
@@ -241,3 +244,69 @@ def correlation_report(df: pd.DataFrame, min_rows: int = 5) -> CorrelationReport
 
     pairs.sort(key=lambda p: p.abs_pearson, reverse=True)
     return CorrelationReport(pairs=pairs)
+
+
+def missingness_report(df: pd.DataFrame) -> MissingnessReport:
+    """
+    Analyse null patterns across the DataFrame.
+
+    Returns per-column null counts for columns that have any nulls,
+    plus pairwise null co-occurrence statistics for every pair of
+    columns that both have at least one null. The null_correlation
+    field is the Pearson correlation between the two columns'
+    null-indicator vectors (1 where null, 0 where not null) — a
+    high value means the two columns tend to be missing together.
+    """
+    total_rows = len(df)
+
+    # Build null-indicator DataFrame: True/1 where null, False/0 where not
+    null_indicators = df.isnull().astype(int)
+
+    # Only columns that actually have nulls
+    null_counts = df.isnull().sum()
+    columns_with_nulls = [
+        ColumnMissingness(
+            name=str(col),
+            null_count=int(null_counts[col]),
+            null_pct=round(100 * null_counts[col] / total_rows, 2),
+        )
+        for col in df.columns
+        if null_counts[col] > 0
+    ]
+
+    # Pairwise null co-occurrence for columns that both have nulls
+    null_col_names = [c.name for c in columns_with_nulls]
+    pair_correlations: list[ColumnPairMissingness] = []
+
+    for col_a, col_b in combinations(null_col_names, 2):
+        indicator_a = null_indicators[col_a]
+        indicator_b = null_indicators[col_b]
+
+        both_null = int((indicator_a & indicator_b).sum())
+        both_null_pct = round(100 * both_null / total_rows, 2)
+
+        # Pearson on the indicator vectors
+        # If either column is all-null or all-non-null, std=0 → correlation undefined
+        if indicator_a.std() == 0 or indicator_b.std() == 0:
+            null_corr = 0.0
+        else:
+            null_corr = round(float(indicator_a.corr(indicator_b)), 4)
+
+        pair_correlations.append(
+            ColumnPairMissingness(
+                col_a=str(col_a),
+                col_b=str(col_b),
+                both_null_count=both_null,
+                both_null_pct=both_null_pct,
+                null_correlation=null_corr,
+            )
+        )
+
+    # Sort by null_correlation descending — strongest co-occurrence first
+    pair_correlations.sort(key=lambda p: p.null_correlation, reverse=True)
+
+    return MissingnessReport(
+        total_rows=total_rows,
+        columns_with_nulls=columns_with_nulls,
+        pair_correlations=pair_correlations,
+    )
