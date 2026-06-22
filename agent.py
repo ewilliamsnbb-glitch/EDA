@@ -1,3 +1,4 @@
+import pandas as pd
 import json
 import os
 
@@ -166,17 +167,47 @@ Rules:
 
 def run_agent(analysis: DatasetAnalysis) -> list[Insight]:
     """
-    Run the EDA agent on a DatasetAnalysis and return a list of Insights.
-
-    Builds a compact context from the analysis, sends it to Groq with
-    the system prompt, parses and validates the JSON response via Pydantic,
-    and returns typed Insight objects.
-
-    Raises
-    ------
-    ValueError
-        If the LLM response cannot be parsed as a list of Insight objects.
+    ... (existing docstring stays) ...
     """
+    load_dotenv()
+    api_key = os.environ.get("GROQ_API_KEY")
+    if not api_key:
+        raise RuntimeError("GROQ_API_KEY is not set.")
+
+    client = Groq(api_key=api_key)
+    context = build_context(analysis)
+
+    completion = client.chat.completions.create(
+        model="llama-3.3-70b-versatile",
+        messages=[
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": context},
+        ],
+        temperature=0.2,
+        max_tokens=1500,
+    )
+
+    raw = completion.choices[0].message.content.strip()
+
+    # Strip markdown fences if the model added them despite instructions
+    if raw.startswith("```"):
+        lines = raw.split("\n")
+        raw = "\n".join(
+            line for line in lines
+            if not line.startswith("```")
+        )
+
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise ValueError(f"LLM returned invalid JSON: {e}\n\nRaw response:\n{raw}") from e
+
+    try:
+        insights = [Insight(**item) for item in parsed]
+    except Exception as e:
+        raise ValueError(f"LLM JSON did not match Insight schema: {e}") from e
+
+    return insights
 
     # ---------------------------------------------------------------------------
 # Diagnosis system prompt
