@@ -3,6 +3,7 @@ import os
 
 from dotenv import load_dotenv
 from groq import Groq
+from models import DatasetAnalysis, Diagnosis, DiagnosisEvidence, Insight
 
 from models import DatasetAnalysis, Insight
 
@@ -176,6 +177,196 @@ def run_agent(analysis: DatasetAnalysis) -> list[Insight]:
     ValueError
         If the LLM response cannot be parsed as a list of Insight objects.
     """
+
+    # ---------------------------------------------------------------------------
+# Diagnosis system prompt
+# ---------------------------------------------------------------------------
+
+DIAGNOSIS_PROMPT = """You are a senior data analyst diagnosing why a specific data point is anomalous.
+
+You will be given:
+- The column's full distribution statistics
+- The specific anomalous value and where it sits in that distribution
+- A snapshot of all other values in the same row
+
+Your task is to explain in plain English why this value is unusual, what likely caused it, and how confident you are.
+
+You must respond with ONLY a JSON object. No prose, no markdown fences, no explanation outside the JSON.
+
+The JSON object must have exactly these fields:
+- "explanation": plain English explanation of why this value is anomalous (2-3 sentences, cite specific numbers)
+- "likely_cause": exactly one of "data_error", "genuine_extreme", or "insufficient_context"
+- "supporting_evidence": a JSON array of objects, each with "observation" (string) and "value" (string) fields
+- "confidence": exactly one of "high", "medium", or "low"
+
+Likely cause guide:
+- "data_error": the value looks like a recording mistake, unit error, or system glitch (e.g. a salary of 999999, an age of 0, a negative price)
+- "genuine_extreme": the value is unusual but plausible — a real outlier that reflects genuine variation (e.g. a top customer spending 10x the average)
+- "insufficient_context": not enough information to distinguish between the above
+
+Confidence guide:
+- "high": the evidence clearly points to one cause
+- "medium": the evidence suggests a cause but other explanations are plausible
+- "low": the value is anomalous but the cause is genuinely unclear
+
+Rules:
+- Cite specific numbers from the context in your explanation
+- Base your diagnosis only on the provided context
+- Be direct — do not hedge excessively"""
+
+
+# ---------------------------------------------------------------------------
+# Diagnosis context builder
+# ---------------------------------------------------------------------------
+
+def build_diagnosis_context(
+    df: "pd.DataFrame",
+    analysis: DatasetAnalysis,
+    column_name: str,
+    row_index: int,
+) -> str:
+    """
+    Build a focused context string for diagnosing a specific anomalous value.
+    """
+    lines: list[str] = []
+
+    value = df.loc[row_index, column_name]
+    lines.append(f"Anomalous value: {column_name}[row {row_index}] = {value}")
+    lines.append("")
+
+    # Column distribution stats
+    col_stats = next(
+        (c for c in analysis.numeric_summary.columns if c.name == column_name),
+        None,
+    )
+    if col_stats:
+        lines.append(f"=== {column_name} distribution ===")
+        lines.append(f"  count (non-null): {col_stats.count}")
+        lines.append(f"  mean:   {col_stats.mean:.4f}")
+        lines.append(f"  median: {col_stats.median:.4f}")
+        lines.append(f"  std:    {col_stats.std:.4f}")
+        lines.append(f"  min:    {col_stats.min:.4f}")
+        lines.append(f"  Q1:     {col_stats.q1:.4f}")
+        lines.append(f"  Q3:     {col_stats.q3:.4f}")
+        lines.append(f"  max:    {col_stats.max:.4f}")
+        lines.append(f"  skew:   {col_stats.skew:.4f}")
+
+        # Where does this value sit?
+        iqr = col_stats.q3 - col_stats.q1
+        lower = col_stats.q1 - 1.5 * iqr
+        upper = col_stats.q3 + 1.5 * iqr
+        lines.append(f"  IQR bounds: [{lower:.4f}, {upper:.4f}]")
+
+        if float(value) > upper:
+            pct_above = ((float(value) - col_stats.max) / col_stats.max) * 100
+            lines.append(f"  This value is ABOVE the upper bound by {float(value) - upper:.4f}")
+            lines.append(f"  It is {float(value) / col_stats.median:.1f}x the median")
+        elif float(value) < lower:
+            lines.append(f"  This value is BELOW the lower bound by {lower - float(value):.4f}")
+        lines.append("")
+
+    # Full row snapshot — all other columns in this row
+    lines.append("=== Other values in this row ===")
+    row = df.loc[row_index]
+    for col in df.columns:
+        if col != column_name:
+            lines.append(f"  {col}: {row[col]}")
+    lines.append("")
+
+    return "\n".join(lines)
+
+
+# ---------------------------------------------------------------------------
+# Diagnosis agent
+# ---------------------------------------------------------------------------
+
+def diagnose_anomaly(
+    df: "pd.DataFrame",
+    analysis: DatasetAnalysis,
+    column_name: str,
+    row_index: int,
+) -> Diagnosis:
+    """
+    Diagnose why a specific value is anomalous.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        The original DataFrame.
+    analysis : DatasetAnalysis
+        The pre-computed analysis for this DataFrame.
+    column_name : str
+        The column containing the anomalous value.
+    row_index : int
+        The row index of the anomalous value.
+
+    Returns
+    -------
+    Diagnosis
+        A structured diagnosis with explanation, likely cause, evidence,
+        and confidence level.
+    """
+    load_dotenv()
+    api_key = os.environ.get("GROQ_API_KEY")
+    if not api_key:
+        raise RuntimeError("GROQ_API_KEY is not set.")
+
+    # Validate inputs
+    if column_name not in df.columns:
+        raise ValueError(f"Column '{column_name}' not found in DataFrame.")
+    if row_index not in df.index:
+        raise ValueError(f"Row index {row_index} not found in DataFrame.")
+
+    client = Groq(api_key=api_key)
+    context = build_diagnosis_context(df, analysis, column_name, row_index)
+
+    completion = client.chat.completions.create(
+        model="llama-3.3-70b-versatile",
+        messages=[
+            {"role": "system", "content": DIAGNOSIS_PROMPT},
+            {"role": "user", "content": context},
+        ],
+        temperature=0.1,  # very low — diagnosis should be deterministic
+        max_tokens=800,
+    )
+
+    raw = completion.choices[0].message.content.strip()
+
+    # Strip markdown fences if present
+    if raw.startswith("```"):
+        lines = raw.split("\n")
+        raw = "\n".join(
+            line for line in lines
+            if not line.startswith("```")
+        )
+
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError as e:
+        raise ValueError(
+            f"LLM returned invalid JSON: {e}\n\nRaw response:\n{raw}"
+        ) from e
+
+    try:
+        diagnosis = Diagnosis(
+            column=column_name,
+            row_index=row_index,
+            value=float(df.loc[row_index, column_name]),
+            explanation=parsed["explanation"],
+            likely_cause=parsed["likely_cause"],
+            supporting_evidence=[
+                DiagnosisEvidence(**item)
+                for item in parsed.get("supporting_evidence", [])
+            ],
+            confidence=parsed["confidence"],
+        )
+    except Exception as e:
+        raise ValueError(
+            f"LLM JSON did not match Diagnosis schema: {e}"
+        ) from e
+
+    return diagnosis
+    
     load_dotenv()
     api_key = os.environ.get("GROQ_API_KEY")
     if not api_key:

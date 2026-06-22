@@ -157,3 +157,22 @@ class Insight(BaseModel):
     severity: str  # "high", "medium", or "low"
     columns_involved: list[str]
     recommended_action: str
+
+
+class DiagnosisEvidence(BaseModel):
+    """A single piece of supporting evidence for an anomaly diagnosis."""
+
+    observation: str
+    value: str  # the specific number or fact being cited
+
+
+class Diagnosis(BaseModel):
+    """The agent's diagnosis of why a specific data point is anomalous."""
+
+    column: str
+    row_index: int
+    value: float
+    explanation: str
+    likely_cause: str  # "data_error", "genuine_extreme", "insufficient_context"
+    supporting_evidence: list[DiagnosisEvidence]
+    confidence: str  # "high", "medium", "low"

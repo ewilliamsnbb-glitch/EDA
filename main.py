@@ -1,6 +1,6 @@
 import pandas as pd
 
-from agent import run_agent
+from agent import diagnose_anomaly
 from analyse import run_analysis
 
 
@@ -30,24 +30,19 @@ def main() -> None:
     print("Running analysis...")
     analysis = run_analysis(df, dataset_name="CMA customer sample")
 
-    print("Running agent...\n")
-    insights = run_agent(analysis)
+    print("Diagnosing anomaly: annual_spend_eur, row 10 (Kelly)...\n")
+    diagnosis = diagnose_anomaly(df, analysis, "annual_spend_eur", 10)
 
-    print(f"=== EDA Agent: {analysis.dataset_name} ===")
-    print(f"Shape: {analysis.n_rows} rows × {analysis.n_columns} columns")
-    print(f"Analysed at: {analysis.analysed_at}\n")
-
-    for i, insight in enumerate(insights, 1):
-        severity_marker = {"high": "🔴", "medium": "🟡", "low": "🟢"}.get(
-            insight.severity, "⚪"
-        )
-        print(f"{i}. {severity_marker} [{insight.severity.upper()}] {insight.finding}")
-        print(f"   Columns: {', '.join(insight.columns_involved)}")
-        print(f"   Action: {insight.recommended_action}")
-        print()
+    print(f"Column:      {diagnosis.column}")
+    print(f"Row:         {diagnosis.row_index}")
+    print(f"Value:       {diagnosis.value}")
+    print(f"Cause:       {diagnosis.likely_cause}")
+    print(f"Confidence:  {diagnosis.confidence}")
+    print(f"\nExplanation:\n{diagnosis.explanation}")
+    print(f"\nSupporting evidence:")
+    for e in diagnosis.supporting_evidence:
+        print(f"  - {e.observation}: {e.value}")
 
 
 if __name__ == "__main__":
     main()
-
-df.to_csv("test_customers.csv", index=False)
