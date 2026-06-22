@@ -91,3 +91,19 @@ class OutlierReport(BaseModel):
     """Outlier detection results across all numeric columns."""
 
     columns: list[OutlierColumnReport]
+
+
+class ColumnCorrelation(BaseModel):
+    """Correlation between a pair of numeric columns."""
+
+    col_a: str
+    col_b: str
+    pearson: float
+    spearman: float
+    abs_pearson: float  # for sorting by strength
+
+
+class CorrelationReport(BaseModel):
+    """Pairwise correlations between all numeric columns."""
+
+    pairs: list[ColumnCorrelation]

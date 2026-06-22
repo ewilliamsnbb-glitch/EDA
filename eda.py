@@ -1,10 +1,14 @@
 import pandas as pd
 import math
 
+from itertools import combinations
+
 from models import (
     CategoricalColumnSummary,
     CategoricalSummary,
+    ColumnCorrelation,
     ColumnProfile,
+    CorrelationReport,
     NumericColumnSummary,
     NumericSummary,
     Outlier,
@@ -195,3 +199,45 @@ def detect_outliers(df: pd.DataFrame, iqr_factor: float = 1.5) -> OutlierReport:
         )
 
     return OutlierReport(columns=columns)
+
+
+def correlation_report(df: pd.DataFrame, min_rows: int = 5) -> CorrelationReport:
+    """
+    Compute Pearson and Spearman correlations for all pairs of numeric columns.
+
+    Pairs are returned sorted by absolute Pearson correlation descending,
+    so the strongest relationships appear first. Pairs involving columns
+    with insufficient non-null overlap (fewer than min_rows) are skipped.
+    """
+    numeric_df = df.select_dtypes(include="number")
+    col_names = list(numeric_df.columns)
+
+    pearson_matrix = numeric_df.corr(method="pearson")
+    spearman_matrix = numeric_df.corr(method="spearman")
+
+    pairs: list[ColumnCorrelation] = []
+    for col_a, col_b in combinations(col_names, 2):
+        # Check sufficient overlap (both non-null in same row)
+        overlap = numeric_df[[col_a, col_b]].dropna()
+        if len(overlap) < min_rows:
+            continue
+
+        pearson = float(pearson_matrix.loc[col_a, col_b])
+        spearman = float(spearman_matrix.loc[col_a, col_b])
+
+        # Skip if either value is NaN (can happen with zero-variance columns)
+        if not (pearson == pearson and spearman == spearman):
+            continue
+
+        pairs.append(
+            ColumnCorrelation(
+                col_a=str(col_a),
+                col_b=str(col_b),
+                pearson=round(pearson, 4),
+                spearman=round(spearman, 4),
+                abs_pearson=round(abs(pearson), 4),
+            )
+        )
+
+    pairs.sort(key=lambda p: p.abs_pearson, reverse=True)
+    return CorrelationReport(pairs=pairs)

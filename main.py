@@ -1,6 +1,12 @@
 import pandas as pd
 
-from eda import categorical_summary, detect_outliers, numeric_summary, profile_schema
+from eda import (
+    categorical_summary,
+    correlation_report,
+    detect_outliers,
+    numeric_summary,
+    profile_schema,
+)
 
 
 def main() -> None:
@@ -20,8 +26,9 @@ def main() -> None:
             "annual_spend_eur": [
                 1200.50, 2300.00, 850.75, 1100.00, 3450.20,
                 1800.00, 950.00, 2200.00, 1500.00, 2700.00,
-                18500.00,  # Kelly is a whale — clear outlier
+                18500.00,
             ],
+            "years_as_customer": [1, 8, 2, 3, 12, 5, 1, 9, 4, 7, 15],
         }
     )
 
@@ -36,6 +43,9 @@ def main() -> None:
 
     print("\n=== Outliers ===")
     print(detect_outliers(df).model_dump_json(indent=2))
+
+    print("\n=== Correlations ===")
+    print(correlation_report(df).model_dump_json(indent=2))
 
 
 if __name__ == "__main__":

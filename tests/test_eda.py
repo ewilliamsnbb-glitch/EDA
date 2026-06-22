@@ -3,7 +3,7 @@ import math
 import pandas as pd
 from pytest import approx
 
-from eda import categorical_summary, detect_outliers, numeric_summary, profile_schema
+from eda import categorical_summary, correlation_report, detect_outliers, numeric_summary, profile_schema
 
 
 def test_profile_schema_basic_shape() -> None:
@@ -212,3 +212,58 @@ def test_detect_outliers_respects_iqr_factor() -> None:
     # Default factor (1.5) catches the 50; factor of 3.0 doesn't
     assert default_report.columns[0].outlier_count >= 1
     assert conservative_report.columns[0].outlier_count < default_report.columns[0].outlier_count
+
+
+def test_correlation_report_perfect_positive() -> None:
+    """Two perfectly correlated columns produce Pearson and Spearman of 1.0."""
+    df = pd.DataFrame(
+        {
+            "x": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            "y": [2, 4, 6, 8, 10, 12, 14, 16, 18, 20],  # y = 2x exactly
+        }
+    )
+
+    report = correlation_report(df)
+
+    assert len(report.pairs) == 1
+    pair = report.pairs[0]
+    assert pair.pearson == approx(1.0)
+    assert pair.spearman == approx(1.0)
+
+
+def test_correlation_report_sorted_by_strength() -> None:
+    """Pairs are returned sorted by absolute Pearson descending."""
+    df = pd.DataFrame(
+        {
+            "a": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            "b": [2, 4, 6, 8, 10, 12, 14, 16, 18, 20],   # perfect correlation with a
+            "c": [10, 9, 8, 7, 6, 5, 4, 3, 2, 1],         # perfect negative with a
+            "d": [1, 5, 2, 8, 3, 7, 4, 6, 9, 2],          # weak correlation
+        }
+    )
+
+    report = correlation_report(df)
+
+    # First pair must have the highest abs_pearson
+    for pair in report.pairs[1:]:
+        assert report.pairs[0].abs_pearson >= pair.abs_pearson
+
+
+def test_correlation_report_skips_non_numeric() -> None:
+    """Non-numeric columns are excluded from correlation analysis."""
+    df = pd.DataFrame(
+        {
+            "x": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            "y": [2, 4, 6, 8, 10, 12, 14, 16, 18, 20],
+            "label": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"],
+        }
+    )
+
+    report = correlation_report(df)
+
+    column_names_in_report = set()
+    for pair in report.pairs:
+        column_names_in_report.add(pair.col_a)
+        column_names_in_report.add(pair.col_b)
+
+    assert "label" not in column_names_in_report
