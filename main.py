@@ -1,24 +1,26 @@
 import pandas as pd
 
-from eda import categorical_summary, numeric_summary, profile_schema
+from eda import categorical_summary, detect_outliers, numeric_summary, profile_schema
 
 
 def main() -> None:
     df = pd.DataFrame(
         {
-            "customer_id": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            "customer_id": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
             "name": [
                 "Alice", "Bob", "Charlie", None, "Eve",
-                "Frank", "Grace", "Henry", "Ivy", "Jack",
+                "Frank", "Grace", "Henry", "Ivy", "Jack", "Kelly",
             ],
-            "age": [30, 45, None, 28, 52, 39, None, 41, 33, 47],
+            "age": [30, 45, None, 28, 52, 39, None, 41, 33, 47, 38],
             "city": [
                 "Madrid", "Madrid", "Barcelona", "Madrid", "Valencia",
                 "Barcelona", "Madrid", "Valencia", "Madrid", "Barcelona",
+                "Madrid",
             ],
             "annual_spend_eur": [
                 1200.50, 2300.00, 850.75, 1100.00, 3450.20,
                 1800.00, 950.00, 2200.00, 1500.00, 2700.00,
+                18500.00,  # Kelly is a whale — clear outlier
             ],
         }
     )
@@ -31,6 +33,9 @@ def main() -> None:
 
     print("\n=== Categorical summary ===")
     print(categorical_summary(df).model_dump_json(indent=2))
+
+    print("\n=== Outliers ===")
+    print(detect_outliers(df).model_dump_json(indent=2))
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ import math
 import pandas as pd
 from pytest import approx
 
-from eda import categorical_summary, numeric_summary, profile_schema
+from eda import categorical_summary, detect_outliers, numeric_summary, profile_schema
 
 
 def test_profile_schema_basic_shape() -> None:
@@ -162,3 +162,53 @@ def test_categorical_summary_entropy_bounds() -> None:
 
     distinct = next(c for c in summary.columns if c.name == "all_distinct")
     assert distinct.entropy == approx(math.log2(4))  # max diversity for 4 values
+
+
+def test_detect_outliers_finds_high_and_low() -> None:
+    """detect_outliers correctly identifies both high and low outliers."""
+    # Cluster of values between 10-20, plus one clear low and one clear high outlier
+    df = pd.DataFrame(
+        {"values": [10, 12, 13, 14, 15, 16, 17, 18, 19, 20, -50, 100]}
+    )
+
+    report = detect_outliers(df)
+
+    assert len(report.columns) == 1
+    col = report.columns[0]
+    assert col.outlier_count == 2
+
+    low_outlier = next(o for o in col.outliers if o.side == "low")
+    high_outlier = next(o for o in col.outliers if o.side == "high")
+
+    assert low_outlier.value == -50.0
+    assert high_outlier.value == 100.0
+
+
+def test_detect_outliers_skips_non_numeric() -> None:
+    """detect_outliers ignores non-numeric columns."""
+    df = pd.DataFrame(
+        {
+            "numbers": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+            "labels": ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"],
+        }
+    )
+
+    report = detect_outliers(df)
+
+    assert len(report.columns) == 1
+    assert report.columns[0].name == "numbers"
+
+
+def test_detect_outliers_respects_iqr_factor() -> None:
+    """A larger iqr_factor produces fewer outliers (more conservative)."""
+    # Values clustered tightly, with one mild outlier at 50
+    df = pd.DataFrame(
+        {"values": [10, 12, 14, 16, 18, 20, 22, 24, 26, 50]}
+    )
+
+    default_report = detect_outliers(df)
+    conservative_report = detect_outliers(df, iqr_factor=3.0)
+
+    # Default factor (1.5) catches the 50; factor of 3.0 doesn't
+    assert default_report.columns[0].outlier_count >= 1
+    assert conservative_report.columns[0].outlier_count < default_report.columns[0].outlier_count

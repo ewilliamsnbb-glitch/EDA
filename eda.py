@@ -7,6 +7,9 @@ from models import (
     ColumnProfile,
     NumericColumnSummary,
     NumericSummary,
+    Outlier,
+    OutlierColumnReport,
+    OutlierReport,
     SchemaProfile,
     ValueCount,
 )
@@ -135,3 +138,60 @@ def categorical_summary(df: pd.DataFrame, top_n: int = 5) -> CategoricalSummary:
         )
 
     return CategoricalSummary(columns=columns)
+
+
+def detect_outliers(df: pd.DataFrame, iqr_factor: float = 1.5) -> OutlierReport:
+    """
+    Detect outliers in numeric columns using the IQR (Tukey) rule.
+
+    For each numeric column, computes Q1 - factor*IQR and Q3 + factor*IQR
+    as the lower and upper bounds. Any value outside these bounds is
+    flagged as an outlier. Default factor is 1.5 (Tukey's classical fence);
+    3.0 is sometimes used for "far outliers" only.
+
+    Columns with fewer than 4 non-null values are skipped — quartiles
+    aren't meaningful on tiny samples.
+    """
+    numeric_df = df.select_dtypes(include="number")
+
+    columns: list[OutlierColumnReport] = []
+    for col_name in numeric_df.columns:
+        series = numeric_df[col_name]
+        non_null = series.dropna()
+
+        if len(non_null) < 4:
+            continue
+
+        q1 = float(non_null.quantile(0.25))
+        q3 = float(non_null.quantile(0.75))
+        iqr = q3 - q1
+        lower_bound = q1 - iqr_factor * iqr
+        upper_bound = q3 + iqr_factor * iqr
+
+        # Pandas comparisons return False for NaN, so NaNs are naturally
+        # excluded from both masks below — no need for an explicit dropna
+        low_mask = series < lower_bound
+        high_mask = series > upper_bound
+
+        outliers: list[Outlier] = []
+        for idx, value in series[low_mask].items():
+            outliers.append(
+                Outlier(row_index=int(idx), value=float(value), side="low")
+            )
+        for idx, value in series[high_mask].items():
+            outliers.append(
+                Outlier(row_index=int(idx), value=float(value), side="high")
+            )
+
+        columns.append(
+            OutlierColumnReport(
+                name=str(col_name),
+                lower_bound=lower_bound,
+                upper_bound=upper_bound,
+                outliers=outliers,
+                outlier_count=len(outliers),
+                outlier_pct=round(100 * len(outliers) / len(non_null), 2),
+            )
+        )
+
+    return OutlierReport(columns=columns)

@@ -66,3 +66,28 @@ class CategoricalSummary(BaseModel):
     """Summary statistics for all non-numeric columns of a DataFrame."""
 
     columns: list[CategoricalColumnSummary]    
+
+
+class Outlier(BaseModel):
+    """A single outlier value found in a column."""
+
+    row_index: int
+    value: float
+    side: str  # "low" or "high"
+
+
+class OutlierColumnReport(BaseModel):
+    """Outliers detected in a single numeric column."""
+
+    name: str
+    lower_bound: float
+    upper_bound: float
+    outliers: list[Outlier]
+    outlier_count: int
+    outlier_pct: float
+
+
+class OutlierReport(BaseModel):
+    """Outlier detection results across all numeric columns."""
+
+    columns: list[OutlierColumnReport]
