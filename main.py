@@ -1,5 +1,6 @@
 import pandas as pd
 
+from agent import run_agent
 from analyse import run_analysis
 
 
@@ -26,20 +27,24 @@ def main() -> None:
         }
     )
 
+    print("Running analysis...")
     analysis = run_analysis(df, dataset_name="CMA customer sample")
 
-    # Print the full analysis as formatted JSON
-    print(analysis.model_dump_json(indent=2))
+    print("Running agent...\n")
+    insights = run_agent(analysis)
 
-    # Demonstrate direct field access — no JSON parsing needed
-    print(f"\nDataset: {analysis.dataset_name}")
-    print(f"Analysed at: {analysis.analysed_at}")
+    print(f"=== EDA Agent: {analysis.dataset_name} ===")
     print(f"Shape: {analysis.n_rows} rows × {analysis.n_columns} columns")
-    print(f"Outliers found: {sum(c.outlier_count for c in analysis.outlier_report.columns)}")
-    print(f"Columns with nulls: {len(analysis.missingness_report.columns_with_nulls)}")
-    print(f"Strongest correlation: {analysis.correlation_report.pairs[0].col_a} ↔ "
-          f"{analysis.correlation_report.pairs[0].col_b} "
-          f"(Pearson {analysis.correlation_report.pairs[0].pearson})")
+    print(f"Analysed at: {analysis.analysed_at}\n")
+
+    for i, insight in enumerate(insights, 1):
+        severity_marker = {"high": "🔴", "medium": "🟡", "low": "🟢"}.get(
+            insight.severity, "⚪"
+        )
+        print(f"{i}. {severity_marker} [{insight.severity.upper()}] {insight.finding}")
+        print(f"   Columns: {', '.join(insight.columns_involved)}")
+        print(f"   Action: {insight.recommended_action}")
+        print()
 
 
 if __name__ == "__main__":

@@ -148,3 +148,12 @@ class DatasetAnalysis(BaseModel):
     outlier_report: OutlierReport
     correlation_report: CorrelationReport
     missingness_report: MissingnessReport  
+
+
+class Insight(BaseModel):
+    """A single finding produced by the EDA agent."""
+
+    finding: str
+    severity: str  # "high", "medium", or "low"
+    columns_involved: list[str]
+    recommended_action: str
