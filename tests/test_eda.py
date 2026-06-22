@@ -2,6 +2,7 @@ import math
 
 import pandas as pd
 from pytest import approx
+from analyse import run_analysis
 
 from eda import (
     categorical_summary,
@@ -326,3 +327,38 @@ def test_missingness_report_no_nulls_returns_empty() -> None:
 
     assert report.columns_with_nulls == []
     assert report.pair_correlations == []
+
+
+def test_run_analysis_assembles_all_primitives() -> None:
+    """run_analysis returns a DatasetAnalysis with all six primitive results."""
+    df = pd.DataFrame(
+        {
+            "value": [1.0, 2.0, 3.0, 4.0, 5.0],
+            "category": ["a", "b", "a", "b", "a"],
+        }
+    )
+
+    analysis = run_analysis(df, dataset_name="test dataset")
+
+    assert analysis.dataset_name == "test dataset"
+    assert analysis.n_rows == 5
+    assert analysis.n_columns == 2
+    assert analysis.schema_profile.n_rows == 5
+    assert len(analysis.numeric_summary.columns) == 1
+    assert len(analysis.categorical_summary.columns) == 1
+    assert analysis.outlier_report is not None
+    assert analysis.correlation_report is not None
+    assert analysis.missingness_report is not None
+
+
+def test_run_analysis_timestamp_is_set() -> None:
+    """run_analysis sets a non-empty ISO timestamp on analysed_at."""
+    df = pd.DataFrame({"x": [1, 2, 3, 4, 5]})
+
+    analysis = run_analysis(df)
+
+    assert analysis.analysed_at != ""
+    # ISO 8601 timestamps contain a 'T' separating date and time
+    assert "T" in analysis.analysed_at
+    # UTC offset marker present
+    assert "+" in analysis.analysed_at or "Z" in analysis.analysed_at

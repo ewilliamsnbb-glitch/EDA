@@ -1,18 +1,9 @@
 import pandas as pd
 
-from eda import (
-    categorical_summary,
-    correlation_report,
-    detect_outliers,
-    missingness_report,
-    numeric_summary,
-    profile_schema,
-)
+from analyse import run_analysis
 
 
 def main() -> None:
-    # Designed so that age and annual_spend_eur are null in the same rows
-    # to produce a visible null correlation
     df = pd.DataFrame(
         {
             "customer_id": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
@@ -35,23 +26,20 @@ def main() -> None:
         }
     )
 
-    print("=== Schema profile ===")
-    print(profile_schema(df).model_dump_json(indent=2))
+    analysis = run_analysis(df, dataset_name="CMA customer sample")
 
-    print("\n=== Numeric summary ===")
-    print(numeric_summary(df).model_dump_json(indent=2))
+    # Print the full analysis as formatted JSON
+    print(analysis.model_dump_json(indent=2))
 
-    print("\n=== Categorical summary ===")
-    print(categorical_summary(df).model_dump_json(indent=2))
-
-    print("\n=== Outliers ===")
-    print(detect_outliers(df).model_dump_json(indent=2))
-
-    print("\n=== Correlations ===")
-    print(correlation_report(df).model_dump_json(indent=2))
-
-    print("\n=== Missingness ===")
-    print(missingness_report(df).model_dump_json(indent=2))
+    # Demonstrate direct field access — no JSON parsing needed
+    print(f"\nDataset: {analysis.dataset_name}")
+    print(f"Analysed at: {analysis.analysed_at}")
+    print(f"Shape: {analysis.n_rows} rows × {analysis.n_columns} columns")
+    print(f"Outliers found: {sum(c.outlier_count for c in analysis.outlier_report.columns)}")
+    print(f"Columns with nulls: {len(analysis.missingness_report.columns_with_nulls)}")
+    print(f"Strongest correlation: {analysis.correlation_report.pairs[0].col_a} ↔ "
+          f"{analysis.correlation_report.pairs[0].col_b} "
+          f"(Pearson {analysis.correlation_report.pairs[0].pearson})")
 
 
 if __name__ == "__main__":

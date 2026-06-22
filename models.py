@@ -133,3 +133,18 @@ class MissingnessReport(BaseModel):
     total_rows: int
     columns_with_nulls: list[ColumnMissingness]
     pair_correlations: list[ColumnPairMissingness]
+
+
+class DatasetAnalysis(BaseModel):
+    """Complete EDA output for a single DataFrame."""
+
+    dataset_name: str
+    analysed_at: str  # ISO 8601 timestamp
+    n_rows: int
+    n_columns: int
+    schema_profile: SchemaProfile
+    numeric_summary: NumericSummary
+    categorical_summary: CategoricalSummary
+    outlier_report: OutlierReport
+    correlation_report: CorrelationReport
+    missingness_report: MissingnessReport  
