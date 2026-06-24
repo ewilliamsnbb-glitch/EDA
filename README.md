@@ -21,6 +21,11 @@ correlation heatmap, and a missingness analysis — in seconds.
 3. **Visualises the results** with distribution histograms (mean/median 
    reference lines), a Pearson correlation heatmap, and a missingness bar chart.
 
+4. **Diagnoses specific anomalies** on demand — click any flagged outlier 
+   to trigger a focused LLM diagnosis that explains why the value is unusual, 
+   classifies the likely cause (data error vs genuine extreme value), and 
+   provides supporting evidence from the same row.
+
 ## Stack
 
 | Layer | Tool |
@@ -104,7 +109,7 @@ pointed at different LLM providers by changing ~5 lines in `agent.py`.
 
 ## Roadmap
 
-- [ ] Anomaly diagnosis mode — explain why a specific row or value is anomalous
+- [x] Anomaly diagnosis mode — explain why a specific row or value is anomalous
 - [ ] CSV download of insights
 - [ ] Support for Excel files (.xlsx)
 - [ ] Deployable Docker image
