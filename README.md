@@ -7,6 +7,7 @@ Upload a CSV → get severity-ranked insights, distribution charts, a
 correlation heatmap, and a missingness analysis — in seconds.
 
 ![EDA Agent UI](docs/screenshot.png)
+![Anomaly Diagnosis](docs/diagnosis_screenshot.png)
 
 ## What it does
 
