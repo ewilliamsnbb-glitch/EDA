@@ -113,3 +113,5 @@ pointed at different LLM providers by changing ~5 lines in `agent.py`.
 - [ ] CSV download of insights
 - [ ] Support for Excel files (.xlsx)
 - [ ] Deployable Docker image
+
+![Anomaly Diagnosis](docs/diagnosis_screenshot.png)
