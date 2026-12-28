@@ -1,7 +1,7 @@
 import pandas as pd
 
-from eda_agent.agent import diagnose_anomaly
-from eda_agent.analyse import run_analysis
+from backend.agent import diagnose_anomaly
+from backend.analysis.analyse import run_analysis
 
 
 def main() -> None:

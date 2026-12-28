@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
-from eda_agent.eda import (
+from backend.analysis.eda import (
     categorical_summary,
     correlation_report,
     detect_outliers,
@@ -10,7 +10,7 @@ from eda_agent.eda import (
     numeric_summary,
     profile_schema,
 )
-from eda_agent.models import DatasetAnalysis
+from backend.analysis.models import DatasetAnalysis
 
 
 def run_analysis(df: pd.DataFrame, dataset_name: str = "dataset") -> DatasetAnalysis:

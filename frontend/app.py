@@ -1,9 +1,9 @@
 import pandas as pd
 import streamlit as st
 
-from eda_agent.agent import diagnose_anomaly, run_agent
-from eda_agent.analyse import run_analysis
-from eda_agent.visualise import (
+from backend.agent import diagnose_anomaly, run_agent
+from backend.analysis.analyse import run_analysis
+from frontend.visualise import (
     plot_correlation_heatmap,
     plot_missingness,
     plot_numeric_distributions,

@@ -14,7 +14,7 @@ Use Python 3.12 and [uv](https://docs.astral.sh/uv/). Run these commands from th
 
 ```sh
 uv sync --locked
-uv run streamlit run app.py
+uv run python -m streamlit run frontend/app.py
 ```
 
 Before uploading a CSV, copy [.env.example](.env.example) to `.env` and set
@@ -45,7 +45,7 @@ repository root and run the following snippet.
 
 ```python
 import pandas as pd
-from eda_agent.analyse import run_analysis
+from backend.analysis.analyse import run_analysis
 
 customers = pd.read_csv("examples/customers.csv")
 report = run_analysis(customers, dataset_name="customers")
@@ -58,15 +58,20 @@ together. The analysis layer works independently of Streamlit and Groq.
 
 ## Code map
 
-| Path | Purpose |
+The [frontend](frontend/) runs in Streamlit and imports the Python
+[backend](backend/) directly. Both use the same environment.
+
+| Directory | Contents |
 | --- | --- |
-| [app.py](app.py) | Streamlit entry point |
-| [eda_agent/analyse.py](eda_agent/analyse.py) | Assembles a typed report from the six [analysis functions](eda_agent/eda.py) |
-| [eda_agent/models.py](eda_agent/models.py) | Pydantic contracts for statistics, insights and diagnoses |
-| [eda_agent/agent.py](eda_agent/agent.py) | Builds model context and validates responses |
-| [eda_agent/visualise.py](eda_agent/visualise.py) | Matplotlib and Seaborn charts |
-| [main.py](main.py) | Standalone diagnosis demo using an in-memory example and Groq |
+| [frontend/](frontend/) | [Streamlit app](frontend/app.py) and [charts](frontend/visualise.py) |
+| [backend/analysis/](backend/analysis/) | [Report assembly](backend/analysis/analyse.py), [statistical functions](backend/analysis/eda.py) and [Pydantic models](backend/analysis/models.py) |
+| [backend/](backend/) | [Groq integration](backend/agent.py) for insights and anomaly diagnosis |
+| [examples/](examples/) | [Sample CSV](examples/customers.csv) and [diagnosis demo](examples/diagnosis.py) |
 | [tests/](tests/) | Statistical and report assembly tests |
+| [docs/](docs/) | Screenshots of the interface |
+
+Run the standalone demo with `uv run python -m examples.diagnosis`.
+It uses an in-memory dataset and sends a diagnosis request to Groq.
 
 ## Tests
 
