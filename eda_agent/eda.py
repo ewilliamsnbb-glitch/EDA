@@ -3,7 +3,7 @@ import math
 
 from itertools import combinations
 
-from models import (
+from eda_agent.models import (
     CategoricalColumnSummary,
     CategoricalSummary,
     ColumnCorrelation,

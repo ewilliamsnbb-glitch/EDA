@@ -5,7 +5,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 
-from models import DatasetAnalysis
+from eda_agent.models import DatasetAnalysis
 
 
 def _save_fig_to_bytes(fig: plt.Figure) -> bytes:

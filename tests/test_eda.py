@@ -2,9 +2,9 @@ import math
 
 import pandas as pd
 from pytest import approx
-from analyse import run_analysis
+from eda_agent.analyse import run_analysis
 
-from eda import (
+from eda_agent.eda import (
     categorical_summary,
     correlation_report,
     detect_outliers,

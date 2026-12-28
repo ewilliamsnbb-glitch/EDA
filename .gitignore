@@ -7,6 +7,8 @@ __pycache__/
 # Secrets — never commit these
 .env
 .env.*
+!.env.example
+.streamlit/secrets.toml
 
 # Editor
 .vscode/
@@ -22,3 +24,7 @@ build/
 
 # Project outputs
 reports/
+/datasets/
+.claude/
+.coverage
+htmlcov/

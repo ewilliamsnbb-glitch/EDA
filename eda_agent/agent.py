@@ -4,9 +4,7 @@ import os
 
 from dotenv import load_dotenv
 from groq import Groq
-from models import DatasetAnalysis, Diagnosis, DiagnosisEvidence, Insight
-
-from models import DatasetAnalysis, Insight
+from eda_agent.models import DatasetAnalysis, Diagnosis, DiagnosisEvidence, Insight
 
 
 # ---------------------------------------------------------------------------
